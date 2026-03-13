@@ -19,8 +19,10 @@ export function useGame(level: LevelConfig | null) {
   const [matchedPairs, setMatchedPairs] = useState(0);
   const [status, setStatus] = useState<GameStatus>("idle");
   const [timeLeft, setTimeLeft] = useState(0);
+  const [isHinting, setIsHinting] = useState(false);
   const isCheckingRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const startGame = useCallback((lvl: LevelConfig) => {
     const newCards = generateCards(lvl);
@@ -30,6 +32,7 @@ export function useGame(level: LevelConfig | null) {
     setMatchedPairs(0);
     setStatus("playing");
     setTimeLeft(lvl.timeLimit);
+    setIsHinting(false);
     isCheckingRef.current = false;
   }, []);
 
@@ -37,6 +40,7 @@ export function useGame(level: LevelConfig | null) {
     if (level) startGame(level);
   }, [level, startGame]);
 
+  // ── Timer (unchanged logic) ──────────────────────────────
   useEffect(() => {
     if (status !== "playing") {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -57,10 +61,12 @@ export function useGame(level: LevelConfig | null) {
     };
   }, [status]);
 
+  // ── Card flip (unchanged logic) ──────────────────────────
   const flipCard = useCallback(
     (cardId: number) => {
       if (status !== "playing") return;
       if (isCheckingRef.current) return;
+      if (isHinting) return;
 
       setCards((prev) => {
         const card = prev.find((c) => c.id === cardId);
@@ -137,8 +143,37 @@ export function useGame(level: LevelConfig | null) {
         return next;
       });
     },
-    [cards, status, level]
+    [cards, status, level, isHinting]
   );
+
+  // ── HINT: reveal all unmatched cards for 3 s ─────────────
+  const useHint = useCallback(() => {
+    if (isHinting || status !== "playing") return;
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+
+    setIsHinting(true);
+    isCheckingRef.current = true;
+
+    setCards((prev) =>
+      prev.map((c) => (c.isMatched ? c : { ...c, isFlipped: true }))
+    );
+    setFlippedIds([]);
+
+    hintTimerRef.current = setTimeout(() => {
+      setCards((prev) =>
+        prev.map((c) => (c.isMatched ? c : { ...c, isFlipped: false }))
+      );
+      setFlippedIds([]);
+      isCheckingRef.current = false;
+      setIsHinting(false);
+    }, 3000);
+  }, [isHinting, status]);
+
+  // ── REVIVE: add extra time and resume ────────────────────
+  const addTime = useCallback((seconds: number) => {
+    setTimeLeft((t) => t + seconds);
+    setStatus("playing");
+  }, []);
 
   return {
     cards,
@@ -147,8 +182,11 @@ export function useGame(level: LevelConfig | null) {
     matchedPairs,
     status,
     timeLeft,
+    isHinting,
     flipCard,
     startGame,
     setStatus,
+    useHint,
+    addTime,
   };
 }
