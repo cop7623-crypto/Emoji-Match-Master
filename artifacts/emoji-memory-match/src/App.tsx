@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 import LevelSelect from "@/pages/LevelSelect";
 import GamePage from "@/pages/GamePage";
+import UnityBanner from "@/components/UnityBanner";
 import { initUnityAds, showInterstitialAd } from "@/lib/unityAds";
 
 type Screen = "levelSelect" | "game";
@@ -27,7 +28,6 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("levelSelect");
   const [currentLevel, setCurrentLevel] = useState(1);
   const [unlockedLevel, setUnlockedLevel] = useState(getUnlockedLevel);
-  const [completedLevels, setCompletedLevels] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     initUnityAds().catch(console.warn);
@@ -39,31 +39,23 @@ export default function App() {
   };
 
   const handleLevelComplete = useCallback((levelNum: number) => {
-    setCompletedLevels((prev) => {
-      const next = new Set(prev);
-      next.add(levelNum);
-      return next;
-    });
-
     const nextLevel = levelNum + 1;
     if (nextLevel > unlockedLevel && nextLevel <= 20) {
       setUnlockedLevel(nextLevel);
       saveUnlockedLevel(nextLevel);
     }
 
+    /* ── Trigger Interstitial after every even-numbered level ── */
     if (levelNum % 2 === 0) {
+      console.log(`[UnityAds] Level ${levelNum} complete — triggering Interstitial_Android`);
       setTimeout(() => showInterstitialAd(), 1200);
     }
   }, [unlockedLevel]);
 
   const handleNextLevel = useCallback((nextLevelNum: number) => {
-    if (nextLevelNum <= unlockedLevel) {
-      setCurrentLevel(nextLevelNum);
-    } else {
-      setCurrentLevel(nextLevelNum);
-    }
+    setCurrentLevel(nextLevelNum);
     setScreen("game");
-  }, [unlockedLevel]);
+  }, []);
 
   const handleUnlock = (level: number) => {
     if (level > unlockedLevel) {
@@ -73,7 +65,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pb-14">
       <AnimatePresence mode="wait">
         {screen === "levelSelect" ? (
           <LevelSelect
@@ -92,6 +84,9 @@ export default function App() {
           />
         )}
       </AnimatePresence>
+
+      {/* ── Unity Banner Ad — always visible at bottom ── */}
+      <UnityBanner visible={true} />
     </div>
   );
 }
