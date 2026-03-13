@@ -7,9 +7,11 @@ interface HintButtonProps {
   onHint: () => void;
   disabled: boolean;
   isHinting: boolean;
+  hintCredits: number;
+  onUseHintCredit: () => void;
 }
 
-export default function HintButton({ onHint, disabled, isHinting }: HintButtonProps) {
+export default function HintButton({ onHint, disabled, isHinting, hintCredits, onUseHintCredit }: HintButtonProps) {
   const [cooldown, setCooldown] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -17,17 +19,24 @@ export default function HintButton({ onHint, disabled, isHinting }: HintButtonPr
     if (disabled || cooldown || isHinting || loading) return;
     resumeAudioContext();
     playClick();
-    setLoading(true);
-    showRewardedAd(
-      () => {
-        setLoading(false);
-        setCooldown(true);
-        playHint();
-        onHint();
-        setTimeout(() => setCooldown(false), 15000);
-      },
-      () => setLoading(false)
-    );
+
+    const activate = () => {
+      setCooldown(true);
+      playHint();
+      onHint();
+      setTimeout(() => setCooldown(false), 15000);
+    };
+
+    if (hintCredits > 0) {
+      onUseHintCredit();
+      activate();
+    } else {
+      setLoading(true);
+      showRewardedAd(
+        () => { setLoading(false); activate(); },
+        () => setLoading(false)
+      );
+    }
   };
 
   const isBlocked = disabled || cooldown || isHinting || loading;
@@ -46,6 +55,7 @@ export default function HintButton({ onHint, disabled, isHinting }: HintButtonPr
       title={
         isHinting ? "Cards are revealed!" :
         cooldown   ? "Hint cooling down (15s)" :
+        hintCredits > 0 ? `Use hint credit (${hintCredits} remaining)` :
                      "Watch an ad for a 3-second hint"
       }
     >
@@ -68,7 +78,11 @@ export default function HintButton({ onHint, disabled, isHinting }: HintButtonPr
         <>
           <span className="text-base">💡</span>
           <span>Hint</span>
-          <span className="text-[10px] opacity-60 ml-0.5">📺</span>
+          {hintCredits > 0 ? (
+            <span className="text-[10px] bg-amber-400/30 text-amber-300 rounded-full px-1.5 py-0.5 font-bold">{hintCredits}</span>
+          ) : (
+            <span className="text-[10px] opacity-60 ml-0.5">📺</span>
+          )}
         </>
       )}
     </motion.button>

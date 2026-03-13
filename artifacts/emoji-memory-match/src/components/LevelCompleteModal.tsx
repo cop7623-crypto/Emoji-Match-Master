@@ -7,6 +7,9 @@ interface LevelCompleteModalProps {
   moves: number;
   timeUsed: number;
   totalTime: number;
+  pairs: number;
+  coinsEarned: number;
+  isNewBest: boolean;
   onNext: () => void;
   onReplay: () => void;
   onLevelSelect: () => void;
@@ -28,17 +31,9 @@ function getStars(moves: number, pairs: number, timeLeft: number, timeLimit: num
 }
 
 export default function LevelCompleteModal({
-  isOpen,
-  isLost,
-  level,
-  moves,
-  timeUsed,
-  totalTime,
-  onNext,
-  onReplay,
-  onLevelSelect,
+  isOpen, isLost, level, moves, timeUsed, totalTime, pairs, coinsEarned, isNewBest,
+  onNext, onReplay, onLevelSelect,
 }: LevelCompleteModalProps) {
-  const pairs = Math.floor(moves / 1);
   const stars = isLost ? 0 : getStars(moves, pairs, totalTime - timeUsed, totalTime);
 
   return (
@@ -67,7 +62,7 @@ export default function LevelCompleteModal({
                   😢
                 </motion.div>
                 <h2 className="text-2xl font-bold text-white mb-1">Time's Up!</h2>
-                <p className="text-slate-400 text-sm mb-6">Better luck next time</p>
+                <p className="text-slate-400 text-sm mb-4">Better luck next time</p>
               </>
             ) : (
               <>
@@ -79,6 +74,16 @@ export default function LevelCompleteModal({
                   🎉
                 </motion.div>
                 <h2 className="text-3xl font-bold text-white mb-1">Level {level} Complete!</h2>
+                {isNewBest && (
+                  <motion.div
+                    className="text-xs text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-full px-3 py-0.5 inline-block mb-1"
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    transition={{ delay: 0.5, type: "spring", bounce: 0.5 }}
+                  >
+                    🏆 New Best!
+                  </motion.div>
+                )}
                 <div className="flex justify-center gap-1 my-3">
                   {[1, 2, 3].map((s) => (
                     <motion.span
@@ -95,7 +100,7 @@ export default function LevelCompleteModal({
               </>
             )}
 
-            <div className="grid grid-cols-2 gap-3 mb-6">
+            <div className="grid grid-cols-2 gap-3 mb-4">
               <div className="bg-white/5 rounded-xl p-3">
                 <div className="text-xs text-slate-400 uppercase tracking-wide">Moves</div>
                 <div className="text-xl font-bold text-white">{moves}</div>
@@ -105,6 +110,19 @@ export default function LevelCompleteModal({
                 <div className="text-xl font-bold text-white">{formatTime(timeUsed)}</div>
               </div>
             </div>
+
+            {/* Coins earned */}
+            {!isLost && (
+              <motion.div
+                className="flex items-center justify-center gap-2 bg-amber-500/15 border border-amber-400/30 rounded-2xl py-3 px-4 mb-4"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 }}
+              >
+                <span className="text-2xl">🪙</span>
+                <span className="text-amber-300 font-bold text-lg">+{coinsEarned} coins earned</span>
+              </motion.div>
+            )}
 
             <div className="flex flex-col gap-3">
               {!isLost && (

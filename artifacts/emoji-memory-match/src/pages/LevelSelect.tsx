@@ -1,14 +1,26 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { LEVELS } from "@/lib/gameData";
 import { showRewardedAd } from "@/lib/unityAds";
 import { playClick, resumeAudioContext } from "@/lib/sounds";
+import { getHighScore } from "@/lib/store";
 import { useSound } from "@/hooks/useSound";
-import SoundToggle from "@/components/SoundToggle";
+import ShopModal from "@/components/ShopModal";
+import SettingsModal from "@/components/SettingsModal";
 
 interface LevelSelectProps {
   unlockedLevel: number;
+  coins: number;
+  hintCredits: number;
+  unlockedSkins: string[];
+  activeSkin: string;
   onSelectLevel: (level: number) => void;
   onUnlock: (level: number) => void;
+  onBuyHint: () => void;
+  onBuySkin: (id: string) => void;
+  onSetSkin: (id: string) => void;
+  onWatchAdForCoins: () => void;
+  onReset: () => void;
 }
 
 const DIFFICULTY_COLORS: Record<string, string> = {
@@ -22,26 +34,26 @@ const DIFFICULTY_COLORS: Record<string, string> = {
   Legend:  "from-yellow-500 to-amber-600",
 };
 
-export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: LevelSelectProps) {
+export default function LevelSelect({
+  unlockedLevel, coins, hintCredits, unlockedSkins, activeSkin,
+  onSelectLevel, onUnlock, onBuyHint, onBuySkin, onSetSkin, onWatchAdForCoins, onReset,
+}: LevelSelectProps) {
+  const [showShop, setShowShop] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const { soundEnabled, toggleSound } = useSound();
+
+  const click = () => { resumeAudioContext(); playClick(); };
 
   const handleRewardAd = () => {
     const nextLocked = unlockedLevel + 1;
     if (nextLocked > 20) return;
-    resumeAudioContext();
-    playClick();
+    click();
     showRewardedAd(() => { onUnlock(nextLocked); });
   };
 
   const handleLevelClick = (level: number) => {
-    resumeAudioContext();
-    playClick();
+    click();
     onSelectLevel(level);
-  };
-
-  const handleSoundToggle = () => {
-    resumeAudioContext();
-    toggleSound();
   };
 
   return (
@@ -53,30 +65,57 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
         transition={{ duration: 0.5 }}
       >
         {/* ── Header ── */}
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex-1 text-center">
-            <motion.div
-              className="text-6xl mb-3"
-              animate={{ rotate: [0, -5, 5, -3, 3, 0] }}
-              transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
-            >
-              🧠
-            </motion.div>
-            <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-300 to-pink-300 mb-1">
-              Emoji Memory Match
-            </h1>
-            <p className="text-slate-400 text-sm">Choose a level to play</p>
+        <div className="text-center mb-4">
+          <motion.div
+            className="text-6xl mb-3"
+            animate={{ rotate: [0, -5, 5, -3, 3, 0] }}
+            transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+          >
+            🧠
+          </motion.div>
+          <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-300 to-pink-300 mb-1">
+            Emoji Memory Match
+          </h1>
+          <p className="text-slate-400 text-sm">Choose a level to play</p>
+        </div>
+
+        {/* ── Action bar: coins + shop + settings ── */}
+        <div className="flex items-center justify-between mb-5 gap-3">
+          {/* Coin counter */}
+          <div className="flex items-center gap-2 bg-amber-500/15 border border-amber-400/30 rounded-full px-4 py-2">
+            <span className="text-xl">🪙</span>
+            <span className="font-bold text-amber-300 text-lg">{coins}</span>
+            <span className="text-amber-400/60 text-xs">coins</span>
           </div>
-          {/* Sound toggle in top-right */}
-          <div className="pt-1">
-            <SoundToggle enabled={soundEnabled} onToggle={handleSoundToggle} />
+
+          <div className="flex items-center gap-2">
+            {/* Shop */}
+            <motion.button
+              className="flex items-center gap-2 bg-violet-500/20 border border-violet-400/40 text-violet-300 font-bold text-sm px-4 py-2 rounded-xl hover:bg-violet-500/30 transition-all"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => { click(); setShowShop(true); }}
+            >
+              🛒 Shop
+            </motion.button>
+
+            {/* Settings */}
+            <motion.button
+              className="flex items-center justify-center w-10 h-10 bg-white/5 border border-white/10 text-slate-300 rounded-xl hover:bg-white/10 transition-all text-lg"
+              whileHover={{ scale: 1.08, rotate: 30 }}
+              whileTap={{ scale: 0.92 }}
+              onClick={() => { click(); setShowSettings(true); }}
+              title="Settings"
+            >
+              ⚙️
+            </motion.button>
           </div>
         </div>
 
-        {/* ── Rewarded ad banner ── */}
+        {/* ── Rewarded ad banner for level unlock ── */}
         {unlockedLevel < 20 && (
           <motion.div
-            className="mb-6 bg-gradient-to-r from-amber-900/40 to-yellow-900/30 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-4"
+            className="mb-5 bg-gradient-to-r from-amber-900/40 to-yellow-900/30 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-4"
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.3 }}
@@ -86,7 +125,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
               <div className="text-amber-400/80 text-xs mt-0.5">Unlock Level {unlockedLevel + 1} instantly</div>
             </div>
             <motion.button
-              className="flex-shrink-0 bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-bold text-sm px-4 py-2 rounded-xl shadow-lg shadow-amber-500/30 hover:from-amber-400 hover:to-yellow-400 transition-all"
+              className="flex-shrink-0 bg-gradient-to-r from-amber-500 to-yellow-500 text-black font-bold text-sm px-4 py-2 rounded-xl shadow-lg shadow-amber-500/30"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={handleRewardAd}
@@ -101,6 +140,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
           {LEVELS.map((lvl, i) => {
             const isUnlocked = lvl.level <= unlockedLevel;
             const gradClass = DIFFICULTY_COLORS[lvl.label] ?? "from-slate-500 to-slate-700";
+            const hs = isUnlocked ? getHighScore(lvl.level) : null;
 
             return (
               <motion.button
@@ -112,7 +152,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
                 }`}
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: i * 0.03 }}
+                transition={{ delay: i * 0.025 }}
                 whileHover={isUnlocked ? { scale: 1.08 } : {}}
                 whileTap={isUnlocked ? { scale: 0.95 } : {}}
                 onClick={() => isUnlocked && handleLevelClick(lvl.level)}
@@ -122,6 +162,9 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
                     <span className="text-xl font-extrabold">{lvl.level}</span>
                     <span className="text-[9px] uppercase tracking-wider opacity-80 mt-0.5">{lvl.label}</span>
                     <span className="text-[9px] opacity-60">{lvl.cols}×{lvl.rows}</span>
+                    {hs && (
+                      <span className="absolute top-1 right-1 text-[9px] text-amber-300 opacity-80">⭐</span>
+                    )}
                   </>
                 ) : (
                   <>
@@ -144,6 +187,28 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
           ))}
         </div>
       </motion.div>
+
+      {/* ── Modals ── */}
+      <ShopModal
+        isOpen={showShop}
+        coins={coins}
+        hintCredits={hintCredits}
+        unlockedSkins={unlockedSkins}
+        activeSkin={activeSkin}
+        onClose={() => setShowShop(false)}
+        onBuyHint={onBuyHint}
+        onBuySkin={onBuySkin}
+        onSetSkin={onSetSkin}
+        onWatchAdForCoins={onWatchAdForCoins}
+      />
+
+      <SettingsModal
+        isOpen={showSettings}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
+        onClose={() => setShowSettings(false)}
+        onReset={() => { setShowSettings(false); onReset(); }}
+      />
     </div>
   );
 }

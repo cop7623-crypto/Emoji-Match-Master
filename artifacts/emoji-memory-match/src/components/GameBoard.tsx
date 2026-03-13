@@ -6,6 +6,7 @@ interface GameBoardProps {
   level: LevelConfig;
   onFlip: (id: number) => void;
   isDisabled: boolean;
+  skinId?: string;
 }
 
 function getCardSize(cols: number): "sm" | "md" | "lg" {
@@ -14,7 +15,7 @@ function getCardSize(cols: number): "sm" | "md" | "lg" {
   return "lg";
 }
 
-export default function GameBoard({ cards, level, onFlip, isDisabled }: GameBoardProps) {
+export default function GameBoard({ cards, level, onFlip, isDisabled, skinId = "default" }: GameBoardProps) {
   const { cols } = level;
   const cardSize = getCardSize(cols);
 
@@ -33,6 +34,7 @@ export default function GameBoard({ cards, level, onFlip, isDisabled }: GameBoar
             onFlip={onFlip}
             isDisabled={isDisabled}
             size={cardSize}
+            skinId={skinId}
           />
         </div>
       ))}

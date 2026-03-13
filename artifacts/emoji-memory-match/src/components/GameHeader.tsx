@@ -1,11 +1,13 @@
 import { motion } from "framer-motion";
 import { LevelConfig } from "@/lib/gameData";
+import { HighScore } from "@/lib/store";
 
 interface GameHeaderProps {
   level: LevelConfig;
   moves: number;
   timeLeft: number;
   matchedPairs: number;
+  bestScore: HighScore | null;
   onBack: () => void;
 }
 
@@ -15,7 +17,7 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function GameHeader({ level, moves, timeLeft, matchedPairs, onBack }: GameHeaderProps) {
+export default function GameHeader({ level, moves, timeLeft, matchedPairs, bestScore, onBack }: GameHeaderProps) {
   const pct = (matchedPairs / level.pairs) * 100;
   const timeWarning = timeLeft <= 30 && timeLeft > 0;
 
@@ -42,6 +44,9 @@ export default function GameHeader({ level, moves, timeLeft, matchedPairs, onBac
         <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-center">
           <div className="text-xs text-violet-400 uppercase tracking-wider font-semibold mb-0.5">Moves</div>
           <div className="text-2xl font-bold text-white">{moves}</div>
+          {bestScore && (
+            <div className="text-[10px] text-amber-400 mt-0.5">Best {bestScore.moves}</div>
+          )}
         </div>
 
         <div className="bg-white/5 border border-white/10 rounded-xl p-2.5 text-center">
@@ -60,6 +65,9 @@ export default function GameHeader({ level, moves, timeLeft, matchedPairs, onBac
           <div className={`text-2xl font-bold ${timeWarning ? "text-red-400" : "text-white"}`}>
             {formatTime(timeLeft)}
           </div>
+          {bestScore && (
+            <div className="text-[10px] text-amber-400 mt-0.5">Best {formatTime(bestScore.timeUsed)}</div>
+          )}
         </motion.div>
       </div>
 

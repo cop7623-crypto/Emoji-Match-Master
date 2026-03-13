@@ -1,11 +1,13 @@
 import { motion } from "framer-motion";
 import { CardData } from "@/lib/gameData";
+import { getSkin } from "@/lib/skins";
 
 interface GameCardProps {
   card: CardData;
   onFlip: (id: number) => void;
   isDisabled: boolean;
   size: "sm" | "md" | "lg";
+  skinId?: string;
 }
 
 const sizeMap = {
@@ -14,7 +16,9 @@ const sizeMap = {
   lg: "w-16 h-20 text-4xl",
 };
 
-export default function GameCard({ card, onFlip, isDisabled, size }: GameCardProps) {
+export default function GameCard({ card, onFlip, isDisabled, size, skinId = "default" }: GameCardProps) {
+  const skin = getSkin(skinId);
+
   const handleClick = () => {
     if (!isDisabled && !card.isFlipped && !card.isMatched) {
       onFlip(card.id);
@@ -40,8 +44,8 @@ export default function GameCard({ card, onFlip, isDisabled, size }: GameCardPro
           className="absolute inset-0 rounded-xl flex items-center justify-center"
           style={{ backfaceVisibility: "hidden" }}
         >
-          <div className="w-full h-full rounded-xl bg-gradient-to-br from-violet-500 to-purple-700 shadow-md flex items-center justify-center border-2 border-violet-400/40">
-            <span className="text-white/60 text-2xl">❓</span>
+          <div className={`w-full h-full rounded-xl bg-gradient-to-br ${skin.backGradient} shadow-md flex items-center justify-center border-2 ${skin.borderColor}`}>
+            <span className="text-white/70 text-2xl">{skin.symbol}</span>
           </div>
         </div>
 
@@ -56,11 +60,7 @@ export default function GameCard({ card, onFlip, isDisabled, size }: GameCardPro
                 ? "bg-gradient-to-br from-emerald-400 to-green-600 border-emerald-300 shadow-emerald-400/50"
                 : "bg-gradient-to-br from-amber-100 to-orange-100 border-amber-300"
             } shadow-md`}
-            animate={
-              card.isMatched
-                ? { scale: [1, 1.12, 1], transition: { duration: 0.35 } }
-                : {}
-            }
+            animate={card.isMatched ? { scale: [1, 1.12, 1], transition: { duration: 0.35 } } : {}}
           >
             <span className={`${size === "sm" ? "text-xl" : size === "md" ? "text-3xl" : "text-4xl"} drop-shadow`}>
               {card.emoji}

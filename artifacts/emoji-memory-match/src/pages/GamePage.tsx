@@ -4,6 +4,7 @@ import { LEVELS, LevelConfig } from "@/lib/gameData";
 import { useGame } from "@/hooks/useGame";
 import { useSound } from "@/hooks/useSound";
 import { playWin, playLose, playRevive, resumeAudioContext } from "@/lib/sounds";
+import { saveHighScore, getHighScore, HighScore } from "@/lib/store";
 import GameBoard from "@/components/GameBoard";
 import GameHeader from "@/components/GameHeader";
 import LevelCompleteModal from "@/components/LevelCompleteModal";
@@ -11,19 +12,30 @@ import ReviveModal from "@/components/ReviveModal";
 import HintButton from "@/components/HintButton";
 import SoundToggle from "@/components/SoundToggle";
 
+const COINS_PER_WIN = 10;
+
 interface GamePageProps {
   levelNumber: number;
+  activeSkin: string;
+  hintCredits: number;
   onBack: () => void;
-  onLevelComplete: (levelNum: number) => void;
+  onLevelComplete: (levelNum: number, coins: number) => void;
   onNextLevel: (nextLevelNum: number) => void;
+  onUseHintCredit: () => void;
 }
 
-export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextLevel }: GamePageProps) {
+export default function GamePage({
+  levelNumber, activeSkin, hintCredits,
+  onBack, onLevelComplete, onNextLevel, onUseHintCredit,
+}: GamePageProps) {
   const level: LevelConfig | undefined = LEVELS.find((l) => l.level === levelNumber);
   const [activeLevelConfig, setActiveLevelConfig] = useState<LevelConfig | null>(null);
   const [showRevive, setShowRevive] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [reviveUsed, setReviveUsed] = useState(false);
+  const [coinsEarned, setCoinsEarned] = useState(0);
+  const [isNewBest, setIsNewBest] = useState(false);
+  const [bestScore, setBestScore] = useState<HighScore | null>(null);
 
   const { soundEnabled, toggleSound } = useSound();
 
@@ -32,21 +44,27 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
     isHinting, flipCard, startGame, useHint, addTime,
   } = useGame(activeLevelConfig);
 
-  // ── Initialise level ─────────────────────────────────────
   useEffect(() => {
     if (level) {
       setActiveLevelConfig(level);
       setShowRevive(false);
       setShowModal(false);
       setReviveUsed(false);
+      setCoinsEarned(0);
+      setIsNewBest(false);
+      setBestScore(getHighScore(level.level));
     }
   }, [levelNumber, level]);
 
-  // ── React to win / loss ──────────────────────────────────
   useEffect(() => {
-    if (status === "won") {
+    if (status === "won" && activeLevelConfig) {
+      const timeUsed = activeLevelConfig.timeLimit - timeLeft;
+      const newBest = saveHighScore(levelNumber, moves, timeUsed);
+      setIsNewBest(newBest);
+      setBestScore({ moves, timeUsed });
+      setCoinsEarned(COINS_PER_WIN);
       playWin();
-      onLevelComplete(levelNumber);
+      onLevelComplete(levelNumber, COINS_PER_WIN);
       const t = setTimeout(() => setShowModal(true), 600);
       return () => clearTimeout(t);
     }
@@ -60,9 +78,8 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
       const t = setTimeout(() => setShowModal(true), 600);
       return () => clearTimeout(t);
     }
-  }, [status, levelNumber, onLevelComplete, reviveUsed]);
+  }, [status]);
 
-  // ── Revive granted ───────────────────────────────────────
   const handleRevive = () => {
     setShowRevive(false);
     setReviveUsed(true);
@@ -79,6 +96,8 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
   const handleReplay = () => {
     setShowModal(false);
     setReviveUsed(false);
+    setCoinsEarned(0);
+    setIsNewBest(false);
     if (activeLevelConfig) startGame(activeLevelConfig);
   };
 
@@ -88,9 +107,6 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
     if (nextNum <= 20) onNextLevel(nextNum);
     else onBack();
   };
-
-  // Resume AudioContext on first interaction (required by browsers)
-  const handleBoardInteraction = () => resumeAudioContext();
 
   if (!level || !activeLevelConfig) {
     return (
@@ -105,26 +121,28 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
   return (
     <div
       className="min-h-screen bg-gradient-to-br from-slate-900 via-violet-950 to-slate-900 flex flex-col items-center px-3 py-4 gap-3"
-      onClick={handleBoardInteraction}
+      onClick={() => resumeAudioContext()}
     >
-      {/* ── HUD ─────────────────────────────────────────────── */}
       <div className="w-full max-w-2xl">
         <GameHeader
           level={activeLevelConfig}
           moves={moves}
           timeLeft={timeLeft}
           matchedPairs={matchedPairs}
+          bestScore={bestScore}
           onBack={onBack}
         />
       </div>
 
-      {/* ── Power-up toolbar ────────────────────────────────── */}
+      {/* Toolbar */}
       <div className="w-full max-w-2xl flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <HintButton
             onHint={useHint}
             disabled={status !== "playing"}
             isHinting={isHinting}
+            hintCredits={hintCredits}
+            onUseHintCredit={onUseHintCredit}
           />
           {reviveUsed && status === "playing" && (
             <motion.div
@@ -140,7 +158,7 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
         <SoundToggle enabled={soundEnabled} onToggle={toggleSound} />
       </div>
 
-      {/* ── Game board ───────────────────────────────────────── */}
+      {/* Board */}
       <AnimatePresence mode="wait">
         <motion.div
           key={levelNumber}
@@ -155,18 +173,17 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
             level={activeLevelConfig}
             onFlip={flipCard}
             isDisabled={status !== "playing" || isHinting}
+            skinId={activeSkin}
           />
         </motion.div>
       </AnimatePresence>
 
-      {/* ── Revive popup ─────────────────────────────────────── */}
       <ReviveModal
         isOpen={showRevive}
         onRevive={handleRevive}
         onDecline={handleDeclineRevive}
       />
 
-      {/* ── Win / Loss summary ───────────────────────────────── */}
       <LevelCompleteModal
         isOpen={showModal}
         isLost={status === "lost"}
@@ -174,6 +191,9 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
         moves={moves}
         timeUsed={timeUsed}
         totalTime={activeLevelConfig.timeLimit}
+        pairs={activeLevelConfig.pairs}
+        coinsEarned={coinsEarned}
+        isNewBest={isNewBest}
         onNext={handleNext}
         onReplay={handleReplay}
         onLevelSelect={() => { setShowModal(false); onBack(); }}
