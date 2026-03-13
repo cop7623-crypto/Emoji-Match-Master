@@ -1,6 +1,9 @@
 import { motion } from "framer-motion";
 import { LEVELS } from "@/lib/gameData";
 import { showRewardedAd } from "@/lib/unityAds";
+import { playClick, resumeAudioContext } from "@/lib/sounds";
+import { useSound } from "@/hooks/useSound";
+import SoundToggle from "@/components/SoundToggle";
 
 interface LevelSelectProps {
   unlockedLevel: number;
@@ -10,22 +13,35 @@ interface LevelSelectProps {
 
 const DIFFICULTY_COLORS: Record<string, string> = {
   Starter: "from-green-500 to-emerald-600",
-  Easy: "from-teal-500 to-cyan-600",
-  Normal: "from-blue-500 to-indigo-600",
-  Medium: "from-violet-500 to-purple-600",
-  Hard: "from-orange-500 to-rose-600",
-  Expert: "from-red-500 to-pink-700",
-  Master: "from-pink-600 to-fuchsia-700",
-  Legend: "from-yellow-500 to-amber-600",
+  Easy:    "from-teal-500 to-cyan-600",
+  Normal:  "from-blue-500 to-indigo-600",
+  Medium:  "from-violet-500 to-purple-600",
+  Hard:    "from-orange-500 to-rose-600",
+  Expert:  "from-red-500 to-pink-700",
+  Master:  "from-pink-600 to-fuchsia-700",
+  Legend:  "from-yellow-500 to-amber-600",
 };
 
 export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: LevelSelectProps) {
+  const { soundEnabled, toggleSound } = useSound();
+
   const handleRewardAd = () => {
     const nextLocked = unlockedLevel + 1;
     if (nextLocked > 20) return;
-    showRewardedAd(() => {
-      onUnlock(nextLocked);
-    });
+    resumeAudioContext();
+    playClick();
+    showRewardedAd(() => { onUnlock(nextLocked); });
+  };
+
+  const handleLevelClick = (level: number) => {
+    resumeAudioContext();
+    playClick();
+    onSelectLevel(level);
+  };
+
+  const handleSoundToggle = () => {
+    resumeAudioContext();
+    toggleSound();
   };
 
   return (
@@ -36,20 +52,28 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <div className="text-center mb-8">
-          <motion.div
-            className="text-6xl mb-3"
-            animate={{ rotate: [0, -5, 5, -3, 3, 0] }}
-            transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
-          >
-            🧠
-          </motion.div>
-          <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-300 to-pink-300 mb-1">
-            Emoji Memory Match
-          </h1>
-          <p className="text-slate-400 text-sm">Choose a level to play</p>
+        {/* ── Header ── */}
+        <div className="flex items-start justify-between mb-6">
+          <div className="flex-1 text-center">
+            <motion.div
+              className="text-6xl mb-3"
+              animate={{ rotate: [0, -5, 5, -3, 3, 0] }}
+              transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
+            >
+              🧠
+            </motion.div>
+            <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-violet-300 to-pink-300 mb-1">
+              Emoji Memory Match
+            </h1>
+            <p className="text-slate-400 text-sm">Choose a level to play</p>
+          </div>
+          {/* Sound toggle in top-right */}
+          <div className="pt-1">
+            <SoundToggle enabled={soundEnabled} onToggle={handleSoundToggle} />
+          </div>
         </div>
 
+        {/* ── Rewarded ad banner ── */}
         {unlockedLevel < 20 && (
           <motion.div
             className="mb-6 bg-gradient-to-r from-amber-900/40 to-yellow-900/30 border border-amber-500/30 rounded-2xl p-4 flex items-center justify-between gap-4"
@@ -72,6 +96,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
           </motion.div>
         )}
 
+        {/* ── Level grid ── */}
         <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
           {LEVELS.map((lvl, i) => {
             const isUnlocked = lvl.level <= unlockedLevel;
@@ -82,7 +107,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
                 key={lvl.level}
                 className={`relative aspect-square rounded-2xl flex flex-col items-center justify-center font-bold text-white shadow-lg transition-all ${
                   isUnlocked
-                    ? `bg-gradient-to-br ${gradClass} hover:scale-105 cursor-pointer`
+                    ? `bg-gradient-to-br ${gradClass} cursor-pointer`
                     : "bg-slate-800/60 border border-white/5 cursor-not-allowed opacity-60"
                 }`}
                 initial={{ opacity: 0, scale: 0.8 }}
@@ -90,7 +115,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
                 transition={{ delay: i * 0.03 }}
                 whileHover={isUnlocked ? { scale: 1.08 } : {}}
                 whileTap={isUnlocked ? { scale: 0.95 } : {}}
-                onClick={() => isUnlocked && onSelectLevel(lvl.level)}
+                onClick={() => isUnlocked && handleLevelClick(lvl.level)}
               >
                 {isUnlocked ? (
                   <>
@@ -109,6 +134,7 @@ export default function LevelSelect({ unlockedLevel, onSelectLevel, onUnlock }: 
           })}
         </div>
 
+        {/* ── Difficulty legend ── */}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {Object.entries(DIFFICULTY_COLORS).map(([label, grad]) => (
             <div key={label} className="flex items-center gap-1.5">

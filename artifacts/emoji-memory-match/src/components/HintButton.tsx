@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { showRewardedAd } from "@/lib/unityAds";
+import { playClick, playHint, resumeAudioContext } from "@/lib/sounds";
 
 interface HintButtonProps {
   onHint: () => void;
@@ -14,12 +15,14 @@ export default function HintButton({ onHint, disabled, isHinting }: HintButtonPr
 
   const handleClick = () => {
     if (disabled || cooldown || isHinting || loading) return;
-
+    resumeAudioContext();
+    playClick();
     setLoading(true);
     showRewardedAd(
       () => {
         setLoading(false);
         setCooldown(true);
+        playHint();
         onHint();
         setTimeout(() => setCooldown(false), 15000);
       },
@@ -41,33 +44,19 @@ export default function HintButton({ onHint, disabled, isHinting }: HintButtonPr
       whileHover={isBlocked ? {} : { scale: 1.05 }}
       whileTap={isBlocked ? {} : { scale: 0.95 }}
       title={
-        isHinting
-          ? "Cards are revealed!"
-          : cooldown
-          ? "Hint cooling down (15s)"
-          : "Watch an ad for a 3-second hint"
+        isHinting ? "Cards are revealed!" :
+        cooldown   ? "Hint cooling down (15s)" :
+                     "Watch an ad for a 3-second hint"
       }
     >
       {loading ? (
         <>
-          <motion.span
-            animate={{ rotate: 360 }}
-            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-            className="inline-block text-base"
-          >
-            ⏳
-          </motion.span>
+          <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="inline-block text-base">⏳</motion.span>
           <span>Loading…</span>
         </>
       ) : isHinting ? (
         <>
-          <motion.span
-            className="text-base"
-            animate={{ scale: [1, 1.3, 1] }}
-            transition={{ duration: 0.5, repeat: Infinity }}
-          >
-            👁️
-          </motion.span>
+          <motion.span className="text-base" animate={{ scale: [1, 1.3, 1] }} transition={{ duration: 0.5, repeat: Infinity }}>👁️</motion.span>
           <span>Revealing…</span>
         </>
       ) : cooldown ? (

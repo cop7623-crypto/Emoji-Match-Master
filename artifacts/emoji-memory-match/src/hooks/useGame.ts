@@ -1,16 +1,8 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { CardData, LevelConfig, generateCards } from "@/lib/gameData";
+import { playMatch, playMismatch, resumeAudioContext } from "@/lib/sounds";
 
 export type GameStatus = "idle" | "playing" | "paused" | "won" | "lost";
-
-export interface GameState {
-  cards: CardData[];
-  flippedIds: number[];
-  moves: number;
-  matchedPairs: number;
-  status: GameStatus;
-  timeLeft: number;
-}
 
 export function useGame(level: LevelConfig | null) {
   const [cards, setCards] = useState<CardData[]>([]);
@@ -61,18 +53,14 @@ export function useGame(level: LevelConfig | null) {
     };
   }, [status]);
 
-  // ── Card flip (unchanged logic) ──────────────────────────
+  // ── Card flip ────────────────────────────────────────────
   const flipCard = useCallback(
     (cardId: number) => {
       if (status !== "playing") return;
       if (isCheckingRef.current) return;
       if (isHinting) return;
 
-      setCards((prev) => {
-        const card = prev.find((c) => c.id === cardId);
-        if (!card || card.isFlipped || card.isMatched) return prev;
-        return prev;
-      });
+      resumeAudioContext();
 
       setFlippedIds((prev) => {
         const card = cards.find((c) => c.id === cardId);
@@ -91,6 +79,8 @@ export function useGame(level: LevelConfig | null) {
           setMoves((m) => m + 1);
 
           if (first.emoji === second.emoji) {
+            // ── MATCH ──
+            playMatch();
             setCards((c) =>
               c.map((card) =>
                 card.id === firstId || card.id === secondId
@@ -110,6 +100,8 @@ export function useGame(level: LevelConfig | null) {
               isCheckingRef.current = false;
             }, 400);
           } else {
+            // ── MISMATCH ──
+            playMismatch();
             setCards((c) =>
               c.map((card) =>
                 card.id === firstId || card.id === secondId
@@ -146,7 +138,7 @@ export function useGame(level: LevelConfig | null) {
     [cards, status, level, isHinting]
   );
 
-  // ── HINT: reveal all unmatched cards for 3 s ─────────────
+  // ── HINT ────────────────────────────────────────────────
   const useHint = useCallback(() => {
     if (isHinting || status !== "playing") return;
     if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
@@ -169,24 +161,15 @@ export function useGame(level: LevelConfig | null) {
     }, 3000);
   }, [isHinting, status]);
 
-  // ── REVIVE: add extra time and resume ────────────────────
+  // ── REVIVE ──────────────────────────────────────────────
   const addTime = useCallback((seconds: number) => {
     setTimeLeft((t) => t + seconds);
     setStatus("playing");
   }, []);
 
   return {
-    cards,
-    flippedIds,
-    moves,
-    matchedPairs,
-    status,
-    timeLeft,
-    isHinting,
-    flipCard,
-    startGame,
-    setStatus,
-    useHint,
-    addTime,
+    cards, flippedIds, moves, matchedPairs,
+    status, timeLeft, isHinting,
+    flipCard, startGame, setStatus, useHint, addTime,
   };
 }

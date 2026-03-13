@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LEVELS, LevelConfig } from "@/lib/gameData";
 import { useGame } from "@/hooks/useGame";
+import { useSound } from "@/hooks/useSound";
+import { playWin, playLose, playRevive, resumeAudioContext } from "@/lib/sounds";
 import GameBoard from "@/components/GameBoard";
 import GameHeader from "@/components/GameHeader";
 import LevelCompleteModal from "@/components/LevelCompleteModal";
 import ReviveModal from "@/components/ReviveModal";
 import HintButton from "@/components/HintButton";
+import SoundToggle from "@/components/SoundToggle";
 
 interface GamePageProps {
   levelNumber: number;
@@ -18,17 +21,15 @@ interface GamePageProps {
 export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextLevel }: GamePageProps) {
   const level: LevelConfig | undefined = LEVELS.find((l) => l.level === levelNumber);
   const [activeLevelConfig, setActiveLevelConfig] = useState<LevelConfig | null>(null);
-
-  // showRevive  = first popup when time runs out (watch ad or decline)
-  // showModal   = regular win/loss summary
-  // declinedRevive = player said no → skip to regular lost modal
   const [showRevive, setShowRevive] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [reviveUsed, setReviveUsed] = useState(false);
 
+  const { soundEnabled, toggleSound } = useSound();
+
   const {
     cards, moves, matchedPairs, status, timeLeft,
-    isHinting, flipCard, startGame, setStatus, useHint, addTime,
+    isHinting, flipCard, startGame, useHint, addTime,
   } = useGame(activeLevelConfig);
 
   // ── Initialise level ─────────────────────────────────────
@@ -44,31 +45,31 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
   // ── React to win / loss ──────────────────────────────────
   useEffect(() => {
     if (status === "won") {
+      playWin();
       onLevelComplete(levelNumber);
       const t = setTimeout(() => setShowModal(true), 600);
       return () => clearTimeout(t);
     }
-
     if (status === "lost") {
-      // If revive not yet used, offer it first
       if (!reviveUsed) {
+        playLose();
         const t = setTimeout(() => setShowRevive(true), 400);
         return () => clearTimeout(t);
       }
-      // Already used revive (or declined) → straight to summary
+      playLose();
       const t = setTimeout(() => setShowModal(true), 600);
       return () => clearTimeout(t);
     }
   }, [status, levelNumber, onLevelComplete, reviveUsed]);
 
-  // ── Revive: watch ad → +30 s ─────────────────────────────
+  // ── Revive granted ───────────────────────────────────────
   const handleRevive = () => {
     setShowRevive(false);
     setReviveUsed(true);
-    addTime(30);                       // resumes timer automatically
+    playRevive();
+    addTime(30);
   };
 
-  // ── Revive: declined → show regular lost modal ───────────
   const handleDeclineRevive = () => {
     setShowRevive(false);
     setReviveUsed(true);
@@ -88,6 +89,9 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
     else onBack();
   };
 
+  // Resume AudioContext on first interaction (required by browsers)
+  const handleBoardInteraction = () => resumeAudioContext();
+
   if (!level || !activeLevelConfig) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center">
@@ -99,8 +103,10 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
   const timeUsed = activeLevelConfig.timeLimit - timeLeft;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-violet-950 to-slate-900 flex flex-col items-center px-3 py-4 gap-3">
-
+    <div
+      className="min-h-screen bg-gradient-to-br from-slate-900 via-violet-950 to-slate-900 flex flex-col items-center px-3 py-4 gap-3"
+      onClick={handleBoardInteraction}
+    >
       {/* ── HUD ─────────────────────────────────────────────── */}
       <div className="w-full max-w-2xl">
         <GameHeader
@@ -120,21 +126,21 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
             disabled={status !== "playing"}
             isHinting={isHinting}
           />
+          {reviveUsed && status === "playing" && (
+            <motion.div
+              className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-3 py-1"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+            >
+              <span>⏳</span>
+              <span>+30s Revive active</span>
+            </motion.div>
+          )}
         </div>
-        {/* Revive badge — shown once revive was granted */}
-        {reviveUsed && status === "playing" && (
-          <motion.div
-            className="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 rounded-full px-3 py-1"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-          >
-            <span>⏳</span>
-            <span>+30s Revive active</span>
-          </motion.div>
-        )}
+        <SoundToggle enabled={soundEnabled} onToggle={toggleSound} />
       </div>
 
-      {/* ── Game board (unchanged) ───────────────────────────── */}
+      {/* ── Game board ───────────────────────────────────────── */}
       <AnimatePresence mode="wait">
         <motion.div
           key={levelNumber}
@@ -153,7 +159,7 @@ export default function GamePage({ levelNumber, onBack, onLevelComplete, onNextL
         </motion.div>
       </AnimatePresence>
 
-      {/* ── Revive popup (time-out → watch ad → +30 s) ──────── */}
+      {/* ── Revive popup ─────────────────────────────────────── */}
       <ReviveModal
         isOpen={showRevive}
         onRevive={handleRevive}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { showRewardedAd } from "@/lib/unityAds";
+import { playClick, resumeAudioContext } from "@/lib/sounds";
 
 interface ReviveModalProps {
   isOpen: boolean;
@@ -12,14 +13,19 @@ export default function ReviveModal({ isOpen, onRevive, onDecline }: ReviveModal
   const [loading, setLoading] = useState(false);
 
   const handleWatchAd = () => {
+    resumeAudioContext();
+    playClick();
     setLoading(true);
     showRewardedAd(
-      () => {
-        setLoading(false);
-        onRevive();
-      },
+      () => { setLoading(false); onRevive(); },
       () => setLoading(false)
     );
+  };
+
+  const handleDecline = () => {
+    resumeAudioContext();
+    playClick();
+    onDecline();
   };
 
   return (
@@ -38,7 +44,6 @@ export default function ReviveModal({ isOpen, onRevive, onDecline }: ReviveModal
             exit={{ scale: 0.65, opacity: 0 }}
             transition={{ type: "spring", duration: 0.45, bounce: 0.35 }}
           >
-            {/* Pulsing hourglass */}
             <motion.div
               className="text-6xl mb-3"
               animate={{ scale: [1, 1.15, 1], rotate: [0, -8, 8, 0] }}
@@ -50,7 +55,6 @@ export default function ReviveModal({ isOpen, onRevive, onDecline }: ReviveModal
             <h2 className="text-2xl font-extrabold text-white mb-1">Time's Up!</h2>
             <p className="text-slate-400 text-sm mb-2">Want to keep playing?</p>
 
-            {/* Reward badge */}
             <div className="inline-flex items-center gap-2 bg-emerald-500/15 border border-emerald-500/30 rounded-full px-4 py-1.5 mb-6">
               <span className="text-lg">🎁</span>
               <span className="text-emerald-400 font-semibold text-sm">Watch an ad → +30 seconds</span>
@@ -66,13 +70,7 @@ export default function ReviveModal({ isOpen, onRevive, onDecline }: ReviveModal
               >
                 {loading ? (
                   <>
-                    <motion.span
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                      className="inline-block"
-                    >
-                      ⏳
-                    </motion.span>
+                    <motion.span animate={{ rotate: 360 }} transition={{ duration: 1, repeat: Infinity, ease: "linear" }} className="inline-block">⏳</motion.span>
                     Loading Ad...
                   </>
                 ) : (
@@ -82,7 +80,7 @@ export default function ReviveModal({ isOpen, onRevive, onDecline }: ReviveModal
 
               <button
                 className="text-sm text-slate-500 hover:text-slate-300 transition-colors py-1"
-                onClick={onDecline}
+                onClick={handleDecline}
                 disabled={loading}
               >
                 No thanks — end game
