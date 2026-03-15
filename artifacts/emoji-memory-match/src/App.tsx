@@ -2,9 +2,8 @@ import { useState, useEffect, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 import LevelSelect from "@/pages/LevelSelect";
 import GamePage from "@/pages/GamePage";
-import UnityBanner from "@/components/UnityBanner";
 import DailyRewardModal from "@/components/DailyRewardModal";
-import { initUnityAds, showInterstitialAd } from "@/lib/unityAds";
+import { showInterstitialAd } from "@/lib/ads";
 import {
   getCoins, addCoins, spendCoins,
   getHintCredits, addHintCredits, useHintCredit,
@@ -16,28 +15,23 @@ import { getSkin } from "@/lib/skins";
 
 type Screen = "levelSelect" | "game";
 
-const HINT_COST  = 50;
+const HINT_COST      = 50;
 const AD_COIN_REWARD = 50;
 
 export default function App() {
-  const [screen, setScreen]               = useState<Screen>("levelSelect");
-  const [currentLevel, setCurrentLevel]   = useState(1);
+  const [screen, setScreen]           = useState<Screen>("levelSelect");
+  const [currentLevel, setCurrentLevel] = useState(1);
   const [unlockedLevel, setUnlockedLevel] = useState(getUnlockedLevel);
 
-  // Economy state (driven from localStorage)
-  const [coins, setCoins]                     = useState(getCoins);
-  const [hintCredits, setHintCredits]         = useState(getHintCredits);
-  const [unlockedSkins, setUnlockedSkins]     = useState(getUnlockedSkins);
-  const [activeSkin, setActiveSkinState]      = useState(getActiveSkin);
+  const [coins, setCoins]                 = useState(getCoins);
+  const [hintCredits, setHintCredits]     = useState(getHintCredits);
+  const [unlockedSkins, setUnlockedSkins] = useState(getUnlockedSkins);
+  const [activeSkin, setActiveSkinState]  = useState(getActiveSkin);
 
-  // Daily reward
   const [showDailyReward, setShowDailyReward] = useState(false);
   const [dailyCoinsAfter, setDailyCoinsAfter] = useState(0);
 
   useEffect(() => {
-    initUnityAds().catch(console.warn);
-
-    // Check for daily reward
     if (canClaimDailyReward()) {
       const total = claimDailyReward();
       setCoins(total);
@@ -46,20 +40,17 @@ export default function App() {
     }
   }, []);
 
-  /* ── Ad triggers — UNCHANGED ── */
+  /* ── Level complete — coins + interstitial after even levels ── */
   const handleLevelComplete = useCallback((levelNum: number, coinsEarned: number) => {
     const nextLevel = levelNum + 1;
     if (nextLevel > unlockedLevel && nextLevel <= 20) {
       setUnlockedLevel(nextLevel);
       saveUnlockedLevel(nextLevel);
     }
-    // Award coins
     const newTotal = addCoins(coinsEarned);
     setCoins(newTotal);
 
-    // Interstitial after every even level
     if (levelNum % 2 === 0) {
-      console.log(`[UnityAds] Level ${levelNum} complete — triggering Interstitial_Android`);
       setTimeout(() => showInterstitialAd(), 1200);
     }
   }, [unlockedLevel]);
@@ -76,7 +67,7 @@ export default function App() {
     }
   };
 
-  /* ── Shop actions ── */
+  /* ── Shop ── */
   const handleBuyHint = () => {
     if (spendCoins(HINT_COST)) {
       addHintCredits(1);
@@ -123,7 +114,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen pb-14">
+    <div className="min-h-screen pb-4">
       <AnimatePresence mode="wait">
         {screen === "levelSelect" ? (
           <LevelSelect
@@ -155,10 +146,6 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* ── Unity Banner — always visible ── */}
-      <UnityBanner visible={true} />
-
-      {/* ── Daily Reward ── */}
       <DailyRewardModal
         isOpen={showDailyReward}
         coinsAfter={dailyCoinsAfter}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { showRewardedAd } from "@/lib/unityAds";
+import { showRewardedAd } from "@/lib/ads";
 import { playClick, playHint, resumeAudioContext } from "@/lib/sounds";
 
 interface HintButtonProps {

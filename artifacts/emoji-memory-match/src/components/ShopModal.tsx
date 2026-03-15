@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from "framer-motion";
 import { SKINS, getSkin } from "@/lib/skins";
-import { showRewardedAd } from "@/lib/unityAds";
+import { showRewardedAd } from "@/lib/ads";
 import { playClick, resumeAudioContext } from "@/lib/sounds";
 
 interface ShopModalProps {

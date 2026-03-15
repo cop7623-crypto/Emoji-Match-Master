@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { showRewardedAd } from "@/lib/unityAds";
+import { showRewardedAd } from "@/lib/ads";
 import { playClick, resumeAudioContext } from "@/lib/sounds";
 
 interface ReviveModalProps {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { LEVELS } from "@/lib/gameData";
-import { showRewardedAd } from "@/lib/unityAds";
+import { showRewardedAd } from "@/lib/ads";
 import { playClick, resumeAudioContext } from "@/lib/sounds";
 import { getHighScore } from "@/lib/store";
 import { useSound } from "@/hooks/useSound";
