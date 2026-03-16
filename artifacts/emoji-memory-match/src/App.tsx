@@ -114,7 +114,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen pb-4">
+    <div className="min-h-screen pb-16">
       <AnimatePresence mode="wait">
         {screen === "levelSelect" ? (
           <LevelSelect

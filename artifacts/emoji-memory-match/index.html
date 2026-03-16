@@ -7,9 +7,41 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      #adsterra-banner {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        background: linear-gradient(to top, rgba(0,0,0,0.55) 0%, transparent 100%);
+        min-height: 60px;
+        pointer-events: none;
+      }
+      #adsterra-banner > * {
+        pointer-events: auto;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+
+    <!-- ── Adsterra Banner Ad — ID: 28824947 ── -->
+    <div id="adsterra-banner">
+      <script type="text/javascript">
+        atOptions = {
+          'key'    : '28824947',
+          'format' : 'iframe',
+          'height' : 60,
+          'width'  : 468,
+          'params' : {}
+        };
+      </script>
+      <script type="text/javascript" src="//www.highperformanceformat.com/28824947/invoke.js"></script>
+    </div>
   </body>
 </html>
