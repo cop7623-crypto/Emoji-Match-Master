@@ -1,12 +1,18 @@
 /* ─────────────────────────────────────────────────────────────────
-   Ad system — Adsterra Smartlink + in-game countdown overlay.
+   Ad system — Adsterra Smartlink + in-game overlays.
 
-   Flow for rewarded/interstitial:
-     1. Smartlink opens in a new tab immediately (monetisation click).
-     2. An in-game countdown overlay blocks the screen so the player
-        cannot interact with the game while the "ad" runs.
-     3. After the countdown the reward callback fires and the overlay
-        is removed — game state is fully preserved throughout.
+   Auto-ad flow (every 2nd level):
+     1. 3-second "preparing" overlay appears so the player knows
+        an ad is coming (not a jarring surprise).
+     2. After the countdown the Smartlink opens in a new tab.
+     3. The overlay removes itself — the Level Complete modal is
+        already visible underneath so the player is never lost.
+
+   Manual "Watch Ad" flow (Hint / Coins / Revive / Unlock):
+     1. Smartlink opens in a new tab immediately on click.
+     2. A 5-second countdown overlay blocks the screen (game is
+        already paused / in a modal).
+     3. Reward callback fires when the timer ends.
    ───────────────────────────────────────────────────────────────── */
 
 const SMARTLINK = "https://www.effectivegatecpm.com/nvksmihkcu?key=f66c4c2710d33aac4168aea6558dfa5c";
@@ -14,6 +20,83 @@ const SMARTLINK = "https://www.effectivegatecpm.com/nvksmihkcu?key=f66c4c2710d33
 /* ── Open Smartlink in a new tab ───────────────────────────────── */
 export function openSmartlink(): void {
   window.open(SMARTLINK, "_blank", "noopener,noreferrer");
+}
+
+/* ── Auto-ad: 3-second "preparing" countdown → open Smartlink ──── */
+export function openSmartlinkWithCountdown(): void {
+  const PREP_SECS = 3;
+  const OVERLAY_ID = "ad-prep-overlay";
+
+  if (document.getElementById(OVERLAY_ID)) return;
+
+  const overlay = document.createElement("div");
+  overlay.id = OVERLAY_ID;
+  overlay.style.cssText = [
+    "position:fixed;inset:0;z-index:99998;",
+    "display:flex;align-items:center;justify-content:center;",
+    "background:rgba(0,0,0,0.60);backdrop-filter:blur(4px);",
+    "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;",
+  ].join("");
+
+  overlay.innerHTML = `
+    <div style="
+      background:linear-gradient(160deg,#0d0d1f,#1e1050);
+      border:1px solid rgba(255,255,255,0.12);
+      border-radius:20px;padding:28px 32px;text-align:center;
+      max-width:280px;width:88%;color:#fff;
+      box-shadow:0 20px 60px rgba(0,0,0,0.7);
+    ">
+      <div style="font-size:36px;margin-bottom:10px">📢</div>
+
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px">
+        Reward Unlocking…
+      </div>
+      <div style="font-size:11px;color:rgba(255,255,255,0.40);margin-bottom:18px">
+        An ad will open in a new tab
+      </div>
+
+      <div style="
+        width:56px;height:56px;border-radius:50%;margin:0 auto 14px;
+        background:linear-gradient(135deg,#6d28d9,#a855f7);
+        display:flex;align-items:center;justify-content:center;
+        box-shadow:0 0 28px rgba(124,58,237,0.55);
+      ">
+        <span id="ad-prep-timer" style="font-size:22px;font-weight:900">${PREP_SECS}</span>
+      </div>
+
+      <div style="height:3px;border-radius:99px;background:rgba(255,255,255,0.10);overflow:hidden">
+        <div id="ad-prep-bar" style="
+          height:100%;width:0%;border-radius:99px;
+          background:linear-gradient(90deg,#6d28d9,#a855f7);
+          transition:width ${PREP_SECS}s linear;
+        "></div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  requestAnimationFrame(() => {
+    const bar = document.getElementById("ad-prep-bar");
+    if (bar) bar.style.width = "100%";
+  });
+
+  let remaining = PREP_SECS;
+  const ticker = setInterval(() => {
+    remaining--;
+    const el = document.getElementById("ad-prep-timer");
+    if (el) el.textContent = String(remaining);
+
+    if (remaining <= 0) {
+      clearInterval(ticker);
+      overlay.style.transition = "opacity 0.25s";
+      overlay.style.opacity = "0";
+      setTimeout(() => {
+        overlay.remove();
+        openSmartlink();
+      }, 260);
+    }
+  }, 1000);
 }
 
 /* ── Interstitial — opens Smartlink + 3-second overlay ─────────── */
@@ -31,7 +114,7 @@ export function showRewardedAd(onRewarded: () => void, onClose?: () => void): vo
   });
 }
 
-/* ── In-game countdown overlay (game stays paused behind it) ────── */
+/* ── Full-screen ad overlay used by manual "Watch Ad" buttons ───── */
 function showAdOverlay(type: "interstitial" | "rewarded", onDone?: () => void): void {
   if (document.getElementById("ad-overlay")) return;
 

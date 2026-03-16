@@ -5,7 +5,7 @@ import { useGame } from "@/hooks/useGame";
 import { useSound } from "@/hooks/useSound";
 import { playWin, playLose, playRevive, resumeAudioContext } from "@/lib/sounds";
 import { saveHighScore, getHighScore, HighScore } from "@/lib/store";
-import { openSmartlink } from "@/lib/ads";
+import { openSmartlinkWithCountdown } from "@/lib/ads";
 import GameBoard from "@/components/GameBoard";
 import GameHeader from "@/components/GameHeader";
 import LevelCompleteModal from "@/components/LevelCompleteModal";
@@ -69,10 +69,10 @@ export default function GamePage({
       playWin();
       onLevelComplete(levelNumber, COINS_PER_WIN);
 
-      // Auto-ad: open Smartlink once per level completion
-      if (!autoAdFiredRef.current) {
+      // Auto-ad: show countdown then open Smartlink every 2nd level (2, 4, 6…)
+      if (!autoAdFiredRef.current && levelNumber % 2 === 0) {
         autoAdFiredRef.current = true;
-        openSmartlink();
+        openSmartlinkWithCountdown();
       }
 
       const t = setTimeout(() => setShowModal(true), 600);
