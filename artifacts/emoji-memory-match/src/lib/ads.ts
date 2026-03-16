@@ -1,27 +1,41 @@
 /* ─────────────────────────────────────────────────────────────────
-   Lightweight Ad Placeholder — no external SDK, no Unity.
-   Drop in any real ad network (AdSense, AdMob web, etc.) here.
-   All callbacks work exactly as before so game logic is untouched.
+   Ad system — Adsterra Smartlink + in-game countdown overlay.
+
+   Flow for rewarded/interstitial:
+     1. Smartlink opens in a new tab immediately (monetisation click).
+     2. An in-game countdown overlay blocks the screen so the player
+        cannot interact with the game while the "ad" runs.
+     3. After the countdown the reward callback fires and the overlay
+        is removed — game state is fully preserved throughout.
    ───────────────────────────────────────────────────────────────── */
 
-/* ── Interstitial ──────────────────────────────────────────────── */
+const SMARTLINK = "https://www.effectivegatecpm.com/nvksmihkcu?key=f66c4c2710d33aac4168aea6558dfa5c";
+
+/* ── Open Smartlink in a new tab ───────────────────────────────── */
+export function openSmartlink(): void {
+  window.open(SMARTLINK, "_blank", "noopener,noreferrer");
+}
+
+/* ── Interstitial — opens Smartlink + 3-second overlay ─────────── */
 export function showInterstitialAd(onClose?: () => void): void {
+  openSmartlink();
   showAdOverlay("interstitial", () => onClose?.());
 }
 
-/* ── Rewarded ──────────────────────────────────────────────────── */
+/* ── Rewarded — opens Smartlink + 5-second overlay then rewards ── */
 export function showRewardedAd(onRewarded: () => void, onClose?: () => void): void {
+  openSmartlink();
   showAdOverlay("rewarded", () => {
     onRewarded();
     onClose?.();
   });
 }
 
-/* ── Generic ad overlay (pure DOM, no external dependencies) ───── */
+/* ── In-game countdown overlay (game stays paused behind it) ────── */
 function showAdOverlay(type: "interstitial" | "rewarded", onDone?: () => void): void {
   if (document.getElementById("ad-overlay")) return;
 
-  const duration = type === "rewarded" ? 5 : 3;
+  const duration   = type === "rewarded" ? 5 : 3;
   const isRewarded = type === "rewarded";
 
   const overlay = document.createElement("div");
@@ -51,7 +65,7 @@ function showAdOverlay(type: "interstitial" | "rewarded", onDone?: () => void): 
         ${isRewarded ? "Watch & Earn Your Reward" : "A short break…"}
       </div>
       <div style="font-size:12px;color:rgba(255,255,255,0.38);margin-bottom:28px">
-        ${isRewarded ? "Stay until the end to claim your reward" : "Thanks for your support!"}
+        ${isRewarded ? "Ad opened in a new tab — reward unlocks when timer ends" : "Thanks for your support!"}
       </div>
 
       <div style="

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LEVELS, LevelConfig } from "@/lib/gameData";
 import { useGame } from "@/hooks/useGame";
 import { useSound } from "@/hooks/useSound";
 import { playWin, playLose, playRevive, resumeAudioContext } from "@/lib/sounds";
 import { saveHighScore, getHighScore, HighScore } from "@/lib/store";
+import { openSmartlink } from "@/lib/ads";
 import GameBoard from "@/components/GameBoard";
 import GameHeader from "@/components/GameHeader";
 import LevelCompleteModal from "@/components/LevelCompleteModal";
@@ -38,6 +39,7 @@ export default function GamePage({
   const [bestScore, setBestScore] = useState<HighScore | null>(null);
 
   const { soundEnabled, toggleSound } = useSound();
+  const autoAdFiredRef = useRef(false);
 
   const {
     cards, moves, matchedPairs, status, timeLeft,
@@ -53,6 +55,7 @@ export default function GamePage({
       setCoinsEarned(0);
       setIsNewBest(false);
       setBestScore(getHighScore(level.level));
+      autoAdFiredRef.current = false; // reset auto-ad guard for each new level
     }
   }, [levelNumber, level]);
 
@@ -65,6 +68,13 @@ export default function GamePage({
       setCoinsEarned(COINS_PER_WIN);
       playWin();
       onLevelComplete(levelNumber, COINS_PER_WIN);
+
+      // Auto-ad: open Smartlink once per level completion
+      if (!autoAdFiredRef.current) {
+        autoAdFiredRef.current = true;
+        openSmartlink();
+      }
+
       const t = setTimeout(() => setShowModal(true), 600);
       return () => clearTimeout(t);
     }
